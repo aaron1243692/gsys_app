@@ -4,10 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-const apiBaseUrl = String.fromEnvironment(
-  'GSYS_API_BASE_URL',
-  defaultValue: 'http://192.168.254.103:8000//api',
-);
+const _configuredApiBaseUrl = String.fromEnvironment('GSYS_API_BASE_URL');
+
+String get apiBaseUrl {
+  if (_configuredApiBaseUrl.trim().isNotEmpty) {
+    return _normalizeApiBaseUrl(_configuredApiBaseUrl);
+  }
+
+  return 'http://192.168.254.108:8000/api';
+}
+
+String _normalizeApiBaseUrl(String value) {
+  return value.trim().replaceFirst(RegExp(r'/+$'), '');
+}
 
 void main() {
   runApp(const MyApp());
@@ -70,14 +79,16 @@ class AuthService {
   }) async {
     final endpoint = role == 'guardian' ? 'guardian' : 'student';
     final uri = Uri.parse('$apiBaseUrl/$endpoint/login');
-    final response = await http.post(
-      uri,
-      headers: const {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({'username': username, 'password': password}),
-    );
+    final response = await http
+        .post(
+          uri,
+          headers: const {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({'username': username, 'password': password}),
+        )
+        .timeout(const Duration(seconds: 10));
 
     final body = response.body.isEmpty
         ? <String, dynamic>{}
@@ -441,8 +452,8 @@ class DashboardPage extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final pageTitle = switch (page) {
       GsysPage.dashboard => 'Dashboard',
-      GsysPage.curriculum => 'Curriculum',
       GsysPage.grades => 'Grades',
+      GsysPage.classList => 'Class List',
       GsysPage.children => 'Children',
       GsysPage.profile => 'Profile',
     };
@@ -483,7 +494,7 @@ class DashboardPage extends StatelessWidget {
   }
 }
 
-enum GsysPage { dashboard, curriculum, grades, children, profile }
+enum GsysPage { dashboard, grades, classList, children, profile }
 
 class GsysHeader extends StatelessWidget {
   const GsysHeader({
@@ -507,8 +518,8 @@ class GsysHeader extends StatelessWidget {
           ]
         : [
             _HeaderNavItem('Dashboard', GsysPage.dashboard),
-            _HeaderNavItem('Curriculum', GsysPage.curriculum),
             _HeaderNavItem('Grades', GsysPage.grades),
+            _HeaderNavItem('Class List', GsysPage.classList),
             _HeaderNavItem('Profile', GsysPage.profile),
           ];
 
@@ -582,10 +593,6 @@ class GsysHeader extends StatelessWidget {
                     ),
                   ),
                 const PopupMenuDivider(),
-                PopupMenuItem<String>(
-                  enabled: false,
-                  child: Text('${session.username} #${session.id}'),
-                ),
                 const PopupMenuItem<String>(
                   value: 'logout',
                   child: Text('Logout'),
@@ -601,8 +608,8 @@ class GsysHeader extends StatelessWidget {
   String _pageLabel(GsysPage page) {
     return switch (page) {
       GsysPage.dashboard => 'Dashboard',
-      GsysPage.curriculum => 'Curriculum',
       GsysPage.grades => 'Grades',
+      GsysPage.classList => 'Class List',
       GsysPage.children => 'Children',
       GsysPage.profile => 'Profile',
     };
